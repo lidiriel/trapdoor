@@ -20,7 +20,7 @@ workspace-west/
 ├── .west/config      marks this folder as a west workspace
 ├── manifest/west.yml west manifest (Zephyr version + allowed modules)
 ├── deps/             Zephyr and its modules (fetched by `west update`)
-├── blinky/  hello_world/  lsm6dsl/  threads/   applications
+├── blinky/  lsm6dsl/  threads/   applications
 └── README.md
 ```
 
@@ -90,7 +90,7 @@ Each task first asks for the **application** and the **board**:
 The same environment variables as the terminal are set in the tasks' `options.env`.
 
 ### `c_cpp_properties.json`
-One IntelliSense configuration per application (`blinky`, `hello_world`, `lsm6dsl`,
+One IntelliSense configuration per application (`blinky`, `lsm6dsl`,
 `threads`), each reading `<app>/build/compile_commands.json`, which `west build` generates.
 **Build the app once**, then select its configuration in the status bar (bottom right,
 next to "C"). Includes, defines and Kconfig macros then resolve correctly.
@@ -119,7 +119,7 @@ west flash -r uf2 -d blinky/build
 
 ## Adding a new application
 
-1. Copy an existing app folder (e.g. `cp -r hello_world my_app`, then delete `my_app/build`).
+1. Copy an existing app folder (e.g. `cp -r blinky my_app`, then delete `my_app/build`).
 2. Add `my_app` to the `options` of the `app` input in `.vscode/tasks.json` and
    `.vscode/launch.json`, and add a matching entry to `.vscode/c_cpp_properties.json`.
 3. Board-specific tweaks go in `my_app/boards/xiao_ble.overlay` and

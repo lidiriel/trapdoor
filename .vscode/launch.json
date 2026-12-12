@@ -22,7 +22,7 @@
             "id": "app",
             "type": "pickString",
             "description": "Application folder",
-            "options": ["blinky", "hello_world", "lsm6dsl", "threads"],
+            "options": ["blinky", "lsm6dsl", "threads"],
             "default": "blinky"
         }
     ]
