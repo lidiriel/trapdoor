@@ -200,9 +200,24 @@ of the **Lumene UP / DOWN / STOP** buttons in the table below.
 
 | Remote | Button | Protocol | Address | Command / raw |
 |--------|--------|----------|---------|---------------|
-| Epson  | Up     |          |         |               |
-| Epson  | Down   |          |         |               |
-| Epson  | Esc    |          |         |               |
-| Lumene | UP     |          |         |               |
-| Lumene | DOWN   |          |         |               |
-| Lumene | STOP   |          |         |               |
+| Epson  | Up     | NEC-ext  | 0x5583  | cmd 0xB0 (raw 0x4FB05583) |
+| Epson  | Down   | NEC-ext  | 0x5583  | cmd 0xB2 (raw 0x4DB25583) |
+| Epson  | Esc    | NEC-ext  | 0x5583  | cmd 0x84 (raw 0x7B845583) |
+| Lumene | UP     | Lumene 32-bit | n/a | 0xF011DDDE |
+| Lumene | DOWN   | Lumene 32-bit | n/a | 0xF041EE1F |
+| Lumene | STOP   | Lumene 32-bit | n/a | 0xF021CCDD |
+
+Captured on 2026-12-12; each code was identical on two separate presses. The Lumene UP / DOWN / STOP
+mapping assumes the buttons were pressed in that order: confirm it in step 2 by replaying
+each code to the screen.
+
+### Lumene protocol (measured)
+
+- 38 kHz carrier, **no header**, **32 bits, MSB first**, then the frame ends after the 32nd mark.
+- Pulse-width coding, bit period ≈ 1700 µs:
+  - **1** = mark ≈ 1290 µs + space ≈ 420 µs
+  - **0** = mark ≈ 430 µs + space ≈ 1230 µs
+- The remote sends the frame 3 times per short press (the gap between copies is not measured yet).
+- All codes start with 0xF0; the second byte looks like the command (0x11 UP, 0x41 DOWN, 0x21 STOP).
+
+The Epson remote sends **full NEC frames** while a button is held (no NEC repeat codes).
