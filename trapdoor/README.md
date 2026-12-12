@@ -129,6 +129,29 @@ protections on top.
 - A broken wire on an NC contact also cuts the motor: the failure is safe.
 - Use switches rated for the motor current at 230 V AC, with insulated terminals.
 
+Parts: **two 230 V microswitches with NO + NC contacts** (available). Only **COM + NC** are used;
+the **NO terminals stay unconnected**:
+
+```
+Relay 2 NC ── COM ─[OPEN switch]── NC ── motor OPEN wire
+Relay 2 NO ── COM ─[CLOSE switch]─ NC ── motor CLOSE wire
+```
+
+- **Rating**: a tubular roller-blind motor draws ≈ 0.5–1 A, with a start-up surge several times
+  higher. Switches marked **5 A 250 VAC** or more are comfortable.
+- **Open switch**: actuated at ≈ **61°**, between the 60° target and the 62° end of travel, to leave
+  room for the trapdoor's momentum after the cut.
+- **Close switch**: actuated when the trapdoor is fully closed.
+
+> ⚠️ **Never use the free NO contact of a 230 V switch for the XIAO.** NO and NC share the same
+> COM terminal, which carries 230 V: wiring NO to D10 would put mains voltage on the XIAO.
+
+Mounting:
+- insulating covers or heat-shrink on all 230 V terminals;
+- the trapdoor metal frame connected to earth (PE);
+- adjustable supports (slotted holes), to set the actuation points precisely;
+- wiring work on the 230 V side only with the circuit switched off.
+
 ### Closed-position switch for the XIAO (D10)
 
 - Microswitch actuated when the trapdoor is closed. Wire **COM + NC** between **D10** and **GND**;
@@ -140,8 +163,11 @@ protections on top.
 | Trapdoor closed (switch pressed) | open | HIGH | **closed → stop** |
 | Broken / disconnected wire | open | HIGH | **closed → stop** (safe) |
 
-- This low-voltage switch must be **separate** from the 230 V close limit switch (or use a
-  double-pole switch with fully isolated contacts). 230 V must never reach the XIAO.
+- This is a **third, separate low-voltage microswitch** (any small microswitch with COM/NC, e.g. a
+  lever microswitch), mounted next to the 230 V close switch and actuated at the same time.
+  It must not share any terminal with the 230 V switches: 230 V must never reach the XIAO.
+- Set the D10 switch to be actuated **slightly before** the 230 V close switch, so that the
+  firmware normally stops the motor itself; the 230 V switch is only the backup.
 - Consistency check: if D10 says "closed" while the angle says > 10°, or the angle is ≈ 0° for a while
   without D10 → FAULT (switch or IMU problem).
 
