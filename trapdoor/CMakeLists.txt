@@ -10,4 +10,6 @@ target_sources(app PRIVATE
     src/ir_decode.c
     src/ir_tx.c
     src/lumene.c
+    src/angle.c
+    src/shell_cmds.c
 )

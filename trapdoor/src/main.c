@@ -1,5 +1,5 @@
 /*
- * Trapdoor: step 2, IR send.
+ * Trapdoor: step 2 (IR send) + step 3 (angle, see angle.c and shell_cmds.c).
  *
  * Epson remote (IRrecMain on D0)  ->  Lumene screen (IRemeMain on D2)
  *   Up   -> Lumene UP
@@ -22,6 +22,7 @@
 #include "ir_decode.h"
 #include "lumene.h"
 #include "epson.h"
+#include "angle.h"
 
 /* A held Epson button repeats its frame every ~110 ms: frames of the same
  * command closer than this are treated as "still held" and ignored.
@@ -136,11 +137,16 @@ int main(void)
 		printk("IR transmitter init failed: %d\n", err);
 		return 0;
 	}
+	err = angle_init();
+	if (err) {
+		printk("IMU init failed: %d (angle unavailable)\n", err);
+	}
 
 	/* Give the host time to open the USB serial port */
 	k_sleep(K_SECONDS(2));
 	printk("\n=== Trapdoor step 2: Epson remote -> Lumene screen ===\n");
-	printk("Epson Up/Down/Esc -> Lumene UP/DOWN/STOP (emitter on D2)\n\n");
+	printk("Epson Up/Down/Esc -> Lumene UP/DOWN/STOP (emitter on D2)\n");
+	printk("Step 3: type 'help', 'angle watch', 'cal zero', 'cal open'\n\n");
 
 #if DIAG_SCREEN_TEST
 	screen_test();

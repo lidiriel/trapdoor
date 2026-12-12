@@ -20,7 +20,7 @@ The IRrecScreen and IRemeScreen detect if the screen is up or not. If signal the
 the trapdoor can move from the position open to close.
 XIAO calcul the angle of the trapdoor. when the trapdoor is close the angle is 0° (horizontal position).
 I can add if necessary an electric contact to validate the zero position.
-The open posiiton is when the trapdoor has a 50° angle.
+The open posiiton is when the trapdoor has a 50° angle. (→ **60°** target, full travel 62°: see "Trapdoor angle" below)
 When the trapdoor is at 50° then the XIAO can drive the screen to down position.
 
 ## testing before attach the system.
@@ -38,8 +38,8 @@ down before the trapdoor is open.
 
 | Epson button | Action |
 |--------------|--------|
-| **Down** arrow | open the trapdoor (0° → 50°), then send *Lumene DOWN* to the screen |
-| **Up** arrow   | send *Lumene UP* to the screen, wait until the screen is up, then close the trapdoor (50° → 0°) |
+| **Down** arrow | open the trapdoor (0° → open), then send *Lumene DOWN* to the screen |
+| **Up** arrow   | send *Lumene UP* to the screen, wait until the screen is up, then close the trapdoor (open → 0°) |
 | **Esc**        | **STOP**: stop the motor and send *Lumene STOP* to the screen |
 
 Notes:
@@ -52,38 +52,42 @@ Notes:
 ## Sequence (state machine)
 
 ```
-            Down                 angle ≥ 50°                 (send Lumene DOWN)
+            Down                 angle ≥ open                (send Lumene DOWN)
  CLOSED ──────────► OPENING ─────────────────► OPEN ──────────────────────────► SCREEN_DOWN
    ▲                                                                                  │ Up
-   │  angle ≤ 0° or 0° contact          beam clear (screen up)                        ▼
+   │  closed switch or angle ≤ 0°        beam clear (screen up)                       ▼
    └──────────────────── CLOSING ◄──────────────────────────── SCREEN_RISING ◄─ (send Lumene UP)
 
  Esc from any state                → STOPPED (motor off, Lumene STOP sent)
  motor runs longer than max time   → FAULT   (motor off, needs a manual reset)
+ angle not changing while running  → FAULT
  IMU error / incoherent angle      → FAULT
+ closed switch and angle disagree  → FAULT
 ```
 
 Rules:
 - The trapdoor **never closes** unless the screen beam is clear (screen detected up).
-- The screen is **never sent down** unless the trapdoor is at 50°.
+- The screen is **never sent down** unless the trapdoor is fully open.
 - The motor has a **maximum run time** (e.g. 60 s, to tune). If it is exceeded, the
   firmware switches the motor off and goes to FAULT.
 - From STOPPED, Down or Up restarts the matching sequence from the current position.
+- FAULT is left only by a manual action (reset / power cycle), never by a remote button.
+- See **Safety** below for the hardware limits and the other software protections.
 
 ## Trapdoor angle
 
 - The XIAO nRF52840 **Sense** is fixed on the trapdoor. Its built-in accelerometer
-  (LSM6DS3TR-C) gives the tilt angle from gravity: 0° = closed (horizontal), 50° = open.
+  (LSM6DS3TR-C) gives the tilt angle from gravity: 0° = closed (horizontal), open target = **60°** (`target` command, saved in flash). The full mechanical travel is 62° (inclinometer).
 - The angle is low-pass filtered (motor vibrations) and calibrated at installation
-  (0° and 50° offsets).
-- A **0° contact** (switch closing to GND) confirms the closed position.
+  (closed and open positions, see step 3).
+- A **closed-position switch** (NC contact, see Safety) confirms the closed position on D10.
 
 ## Motor: 230 V tubular roller-blind motor
 
 Wires: **common, up, down, earth**.
 
-- The motor's **built-in end-stops** are adjusted mechanically just beyond 0° and 50°:
-  they are the hardware safety. The firmware stops the motor slightly before them.
+- The motor has **no end-stop in the open direction** (closing direction: to confirm). Hardware
+  limit switches are therefore added to the motor circuit (see Safety).
 - Tubular motors have a thermal duty limit (≈ 4 min). One trapdoor movement is far below it.
 
 ### Relay wiring (interlocked)
@@ -94,11 +98,12 @@ can **never** be powered at the same time, even if the software fails:
 ```
 Live (L) ── Relay 1 (POWER)  COM → NO ──┐
                                         └── Relay 2 (DIRECTION) COM
-                                              NC → motor UP wire
-                                              NO → motor DOWN wire
+                                              NC → [OPEN limit switch, NC]  → motor OPEN wire
+                                              NO → [CLOSE limit switch, NC] → motor CLOSE wire
 Neutral (N) ── motor COMMON
 Earth (PE)  ── motor EARTH + trapdoor metal frame
 ```
+(OPEN / CLOSE = the motor's up / down wires, whichever opens / closes the trapdoor once installed.)
 
 - Relay 1 off → motor unpowered, whatever relay 2 does.
 - To change direction: relay 1 off → wait ≈ 500 ms → switch relay 2 → relay 1 on.
@@ -106,6 +111,52 @@ Earth (PE)  ── motor EARTH + trapdoor metal frame
 - Check the relay contact rating against the motor current at 230 V AC.
 - The shield expects 5 V logic and the XIAO outputs 3.3 V. Check on the breadboard that the relays
   switch reliably. If they do not, add one NPN transistor per relay input.
+
+## Safety
+
+The motor has no end-stop in the open direction, so the software alone must not be the only
+thing stopping it. Hardware limits act directly on the 230 V circuit; the firmware adds its own
+protections on top.
+
+### Hardware limits (230 V circuit)
+
+| Limit | Part | Wiring | Effect |
+|-------|------|--------|--------|
+| **Open** | 230 V-rated limit microswitch, **NC** contact | in series with the motor **OPEN** wire, actuated just beyond the 60° target (before the 62° end of travel) | cuts the opening direction; closing still possible |
+| **Close** (if the motor has no closing end-stop) | 230 V-rated limit microswitch, **NC** contact | in series with the motor **CLOSE** wire, actuated at the closed position | cuts the closing direction; opening still possible |
+
+- These switches work even if the XIAO, the IMU or a relay fails (e.g. a relay welded closed).
+- A broken wire on an NC contact also cuts the motor: the failure is safe.
+- Use switches rated for the motor current at 230 V AC, with insulated terminals.
+
+### Closed-position switch for the XIAO (D10)
+
+- Microswitch actuated when the trapdoor is closed. Wire **COM + NC** between **D10** and **GND**;
+  the firmware enables the internal pull-up.
+
+| Situation | NC contact | D10 | Firmware |
+|-----------|------------|-----|----------|
+| Trapdoor open (switch released) | closed | LOW | not closed |
+| Trapdoor closed (switch pressed) | open | HIGH | **closed → stop** |
+| Broken / disconnected wire | open | HIGH | **closed → stop** (safe) |
+
+- This low-voltage switch must be **separate** from the 230 V close limit switch (or use a
+  double-pole switch with fully isolated contacts). 230 V must never reach the XIAO.
+- Consistency check: if D10 says "closed" while the angle says > 10°, or the angle is ≈ 0° for a while
+  without D10 → FAULT (switch or IMU problem).
+
+### Software protections
+
+- **Open target** 60° (`target`), well before the open limit switch.
+- **Maximum run time** per movement (to tune, e.g. 1.5 × the measured travel time) → FAULT.
+- **Movement check**: while the motor runs, the angle must change (e.g. ≥ 2° per 3 s) → else FAULT
+  (motor blocked, relay failure, or IMU frozen).
+- **IMU checks**: read errors, or |g| far from 1 g for too long → FAULT.
+- **Hardware watchdog** (nRF52840 WDT): if the firmware freezes, the chip resets. At reset, the relay
+  outputs are low = **motor off** (to check with the relay shield: relays must be off when their
+  input is low or floating; add pull-down resistors on the relay inputs if needed).
+- **Relay sequencing**: relay 1 (power) off → 500 ms → relay 2 (direction) → relay 1 on.
+- **FAULT** switches the motor off and stays until a manual reset; the reason is printed on the console.
 
 ## Infrared parts
 
@@ -142,7 +193,7 @@ Two possible receivers:
 | D3 | IRemeScreen | 38 kHz bursts → NPN → IR204-A |
 | D8 | Relay 1: POWER | to relay shield input 1 |
 | D9 | Relay 2: DIRECTION | to relay shield input 2 |
-| D10 | 0° contact | input with pull-up, contact to GND |
+| D10 | Closed-position switch | **NC** contact to GND, internal pull-up: HIGH = closed (or broken wire) |
 | D4–D7 | spare | |
 | internal | LSM6DS3TR-C IMU | internal I2C, no header pin used |
 
@@ -159,8 +210,10 @@ Two possible receivers:
 
 1. **IR receive:** decode the Epson and Lumene remotes on D0 and print the codes over USB serial.
 2. **IR send:** replay the Lumene codes with IRemeMain and check that the screen responds.
-3. **Angle:** tilt the XIAO by hand, print the filtered angle, calibrate 0° and 50°.
+3. **Angle:** tilt the XIAO by hand, print the filtered angle, calibrate 0° and the open position (62°).
 4. **Relays:** switch relays 1 and 2 from the XIAO (3.3 V logic check), and check the interlock sequence.
+   Check that the relays stay **off** during reset / power-up (inputs low or floating).
+   Closed switch on D10 (NC to GND): check HIGH when pressed and when unplugged.
 5. **Screen beam:** emitter + receiver, detect clear / blocked.
 6. **Full sequence:** state machine with simulated sensors, STOP, max run time and FAULT.
 7. Only then, install on the trapdoor with the real motor and screen.
@@ -176,6 +229,8 @@ src/ir_decode.c/.h  NEC protocol decoder (Epson remote)
 src/ir_tx.c/.h      IR send: 38 kHz carrier from PWM1 on D2
 src/lumene.c/.h     Lumene protocol: codes, encoder, decoder
 src/epson.h         Epson remote codes
+src/angle.c/.h      trapdoor angle from the accelerometer, filter, calibration (saved in flash)
+src/shell_cmds.c    shell commands on the USB console (angle, cal, filter)
 app.overlay         pin assignment (zephyr,user), TIMER2 and PWM1 setup
 ```
 
@@ -257,3 +312,42 @@ Results (2026-12-12, 47 Ω LED resistor, 2N3904):
 Test:
 1. Point the IR204-A at the screen's receiver (≤ 50 cm).
 2. Short press on Epson **Down**: the screen goes down. **Esc**: it stops. **Up**: it goes up.
+
+## Step 3: trapdoor angle
+
+No extra wiring: the accelerometer is inside the XIAO Sense.
+
+How it works:
+- The accelerometer is read at 50 Hz and low-pass filtered (time constant `filter`, 200 ms by default)
+  to remove the motor vibrations.
+- Calibration records the gravity direction **closed (0°)** and **open**. The hinge axis is
+  derived from these two directions, and the angle is measured around it, so the XIAO can be mounted in
+  any orientation on the trapdoor (error < 0.5° in simulation).
+- The calibration is saved in the `storage` flash partition. It survives resets and UF2 updates.
+- `|g|` far from 9.81 m/s² (> 5 %) means the board is shaking or accelerating: the reading is
+  flagged `MOVING` and calibration is refused.
+
+Shell commands (Serial monitor, type `help`):
+
+| Command | Action |
+|---------|--------|
+| `angle` | print the angle once |
+| `angle watch [ms]` / `angle stop` | print the angle every 500 ms (or `ms`) / stop |
+| `cal zero` | trapdoor **closed**: record 0° (hold still ~1 s) |
+| `cal open` | trapdoor **open** (62°): record the open position (hold still ~1 s) |
+| `cal show` / `cal clear` | show / erase the calibration |
+| `target [deg]` | show / set the open target angle (default 60°, saved in flash) |
+| `filter [ms]` | show / set the filter time constant |
+
+Calibration on the trapdoor (the XIAO fixed in its final position, never moved between the two):
+trapdoor **closed** → `cal zero`; trapdoor **fully open** → `cal open`. Then `angle watch` while moving it.
+
+Results (2026-12-12):
+- Open position measured **61.7°** by the XIAO vs **62°** with a phone inclinometer.
+- The trapdoor's full travel is 62° (not 50° as first planned). The **open target is 60°**: the
+  firmware stops the motor at 60°, and the motor's end-stop (adjusted just beyond, at the 62° end of
+  travel) is the hardware backup. The target can be changed with `target <deg>`.
+- The Z axis of the accelerometer has a ≈ 0.25 m/s² offset (|g| reads 9.62 face up, 10.11 face down):
+  at most 1–2° of error, can be compensated later if needed.
+- Calibration is only valid if the XIAO does not move on the trapdoor between `cal zero` and `cal open`.
+
