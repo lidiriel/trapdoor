@@ -14,6 +14,7 @@
  * (carrier on). Even indexes are marks, odd indexes are spaces.
  */
 struct ir_frame {
+	uint32_t start_us; /* TIMER2 time of the first edge (wraps every ~71 min) */
 	uint16_t count;
 	uint16_t us[IR_FRAME_MAX_EDGES];
 	bool overflow;
@@ -21,6 +22,12 @@ struct ir_frame {
 
 /* Initialise the receiver on the zephyr,user ir-main-rx-gpios pin. */
 int ir_rx_init(void);
+
+/* Diagnostics: number of edges seen on the pin since boot, and its current
+ * logical level (1 = mark / carrier present, 0 = idle).
+ */
+uint32_t ir_rx_edge_count(void);
+int ir_rx_level(void);
 
 /* Block until a complete frame is received (or timeout). Returns 0 on success. */
 int ir_rx_get_frame(struct ir_frame *frame, k_timeout_t timeout);

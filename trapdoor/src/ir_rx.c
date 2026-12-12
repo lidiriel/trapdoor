@@ -28,6 +28,7 @@ static struct k_timer gap_timer;
 static struct ir_frame cur;
 static uint32_t last_edge_us;
 static bool in_frame;
+static atomic_t edge_count;
 
 K_MSGQ_DEFINE(ir_frame_q, sizeof(struct ir_frame), 4, 4);
 
@@ -41,6 +42,7 @@ static void ir_edge_isr(const struct device *port, struct gpio_callback *cb,
 	ARG_UNUSED(cb);
 	ARG_UNUSED(pins);
 
+	atomic_inc(&edge_count);
 	counter_get_value(ir_timer, &now);
 	level = gpio_pin_get_dt(&ir_pin); /* 1 = mark (carrier present) */
 
@@ -50,6 +52,7 @@ static void ir_edge_isr(const struct device *port, struct gpio_callback *cb,
 			return;
 		}
 		in_frame = true;
+		cur.start_us = now;
 		cur.count = 0;
 		cur.overflow = false;
 	} else if (cur.count < IR_FRAME_MAX_EDGES) {
@@ -112,6 +115,16 @@ int ir_rx_init(void)
 	}
 
 	return gpio_pin_interrupt_configure_dt(&ir_pin, GPIO_INT_EDGE_BOTH);
+}
+
+uint32_t ir_rx_edge_count(void)
+{
+	return (uint32_t)atomic_get(&edge_count);
+}
+
+int ir_rx_level(void)
+{
+	return gpio_pin_get_dt(&ir_pin);
 }
 
 int ir_rx_get_frame(struct ir_frame *frame, k_timeout_t timeout)

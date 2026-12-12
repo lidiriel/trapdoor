@@ -8,4 +8,6 @@ target_sources(app PRIVATE
     src/main.c
     src/ir_rx.c
     src/ir_decode.c
+    src/ir_tx.c
+    src/lumene.c
 )

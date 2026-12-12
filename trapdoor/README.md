@@ -112,7 +112,7 @@ Earth (PE)  ── motor EARTH + trapdoor metal frame
 | Function | Part | Wiring |
 |----------|------|--------|
 | IRrecMain (Epson remote) | **VS1838B**: 38 kHz demodulating receiver, output active low | VCC on **3V3** (not 5 V: nRF52840 inputs are not 5 V tolerant), 100 Ω + 4.7 µF supply filter, OUT → D0 |
-| IRemeMain (to Lumene screen) | **IR204-A**: 940 nm LED | 5 V → 68 Ω → LED → NPN collector (e.g. BC337 / 2N2222), base ← 1 kΩ ← D2, emitter → GND |
+| IRemeMain (to Lumene screen) | **IR204-A**: 940 nm LED | VBUS (5 V) → 47–68 Ω → LED → NPN collector (2N3904, or BC547C), base ← 1 kΩ ← D2, emitter → GND |
 | IRemeScreen (beam) | **IR204-A** | same as IRemeMain, base ← 1 kΩ ← D3 |
 | IRrecScreen (beam) | **VS1838B** or **PT204-6B** | see below |
 
@@ -148,9 +148,9 @@ Two possible receivers:
 
 ## Power
 
-- One **5 V** supply feeds the relay shield (5 V) and the XIAO (**5V** pin).
+- One **5 V** supply feeds the relay shield (5 V) and the XIAO (**VBUS** pin = USB 5 V line, used as input; the onboard regulator makes 3.3 V).
 - The IR receivers are powered from the XIAO **3V3** pin.
-- While debugging over USB-C, disconnect the external 5 V from the XIAO's 5V pin
+- While debugging over USB-C, disconnect the external 5 V from the XIAO's VBUS pin
   (unless back-feeding has been checked safe on this board), to protect the PC and the board.
 
 # Breadboard test plan
@@ -170,10 +170,13 @@ Two possible receivers:
 Zephyr app in this folder, built for `xiao_ble/nrf52840/sense`:
 
 ```
-src/main.c        application (currently: step 1, print received IR codes)
-src/ir_rx.c/.h    IR capture: edge timestamps on D0 with TIMER2 at 1 MHz
+src/main.c          application (currently: step 2, Epson remote -> Lumene screen)
+src/ir_rx.c/.h      IR capture: edge timestamps on D0 with TIMER2 at 1 MHz
 src/ir_decode.c/.h  NEC protocol decoder (Epson remote)
-app.overlay       pin assignment (zephyr,user) and TIMER2 setup
+src/ir_tx.c/.h      IR send: 38 kHz carrier from PWM1 on D2
+src/lumene.c/.h     Lumene protocol: codes, encoder, decoder
+src/epson.h         Epson remote codes
+app.overlay         pin assignment (zephyr,user), TIMER2 and PWM1 setup
 ```
 
 ## Step 1: read the remotes
@@ -217,7 +220,40 @@ each code to the screen.
 - Pulse-width coding, bit period ≈ 1700 µs:
   - **1** = mark ≈ 1290 µs + space ≈ 420 µs
   - **0** = mark ≈ 430 µs + space ≈ 1230 µs
-- The remote sends the frame 3 times per short press (the gap between copies is not measured yet).
+- The remote sends the frame 3 times per short press, with **≈ 30 ms** of silence between copies (measured).
 - All codes start with 0xF0; the second byte looks like the command (0x11 UP, 0x41 DOWN, 0x21 STOP).
 
 The Epson remote sends **full NEC frames** while a button is held (no NEC repeat codes).
+
+## Step 2: drive the screen
+
+Wiring (in addition to step 1), IRemeMain:
+```
+VBUS ── 47–68 Ω ── IR204-A anode │ cathode ── NPN collector (2N3904, or BC547C)
+D2 ── 1 kΩ ── NPN base
+                NPN emitter ── GND
+```
+The IR204-A long leg is the anode (+).
+
+Behaviour:
+- Epson **Up / Down / Esc** → the XIAO sends Lumene **UP / DOWN / STOP** 3 times, 30 ms apart
+  (blue LED on while sending).
+- The XIAO sends only once the Epson button is **released** (150 ms without IR). While a button
+  is held, the remote keeps transmitting, and its frames would collide with ours at the screen.
+- Every frame received is printed on the USB console with `[gap N ms]`, the silence since the previous frame.
+- `DIAG_SCREEN_TEST` in `src/main.c` (0 by default): when set to 1, the XIAO sends DOWN / STOP / UP
+  8 s after boot without any remote, to test the link to the screen on its own.
+
+Results (2026-12-12, 47 Ω LED resistor, 2N3904):
+- The codes, timing and 38 kHz carrier are accepted by the screen.
+- Range: the screen reacts up to **≈ 50 cm**, not at 1 m (the original remote drives its LED harder).
+- This is enough: in the final installation, **IRemeMain sits in the same enclosure as the screen's
+  IR receiver**, a few cm away. IRrecMain (Epson receiver) is outside, on the ceiling, so:
+  - the Epson remote's IR cannot reach the screen's receiver (no collision);
+  - the XIAO's own frames cannot reach IRrecMain (no echo).
+- If more range is ever needed: a 22 Ω LED resistor (≈ 150 mA peak) with a 470 Ω base resistor and
+  high-drive mode on D2, plus 100 µF across VBUS/GND near the LED; or two IR204-A in series with 15 Ω.
+
+Test:
+1. Point the IR204-A at the screen's receiver (≤ 50 cm).
+2. Short press on Epson **Down**: the screen goes down. **Esc**: it stops. **Up**: it goes up.
