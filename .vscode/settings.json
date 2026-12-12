@@ -1,0 +1,35 @@
+{
+    // Zephyr builds are driven by west (see tasks.json), not by CMake Tools.
+    "cmake.configureOnOpen": false,
+    "cmake.automaticReconfigure": false,
+    "cmake.enableAutomaticKitScan": false,
+    "cmake.ignoreCMakeListsMissing": true,
+
+    // Make `west` work in the integrated terminal.
+    "terminal.integrated.env.linux": {
+        "PATH": "${workspaceFolder}/.venv/bin:${env:PATH}",
+        "VIRTUAL_ENV": "${workspaceFolder}/.venv",
+        "ZEPHYR_BASE": "${workspaceFolder}/deps/zephyr",
+        "ZEPHYR_SDK_INSTALL_DIR": "${env:HOME}/zephyr-sdk-0.17.4"
+    },
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+
+    // IntelliSense comes from build/compile_commands.json (see c_cpp_properties.json).
+    "C_Cpp.default.compilerPath": "${env:HOME}/zephyr-sdk-0.17.4/arm-zephyr-eabi/bin/arm-zephyr-eabi-gcc",
+
+    "files.associations": {
+        "*.overlay": "dts",
+        "*.dtsi": "dts",
+        "prj.conf": "properties",
+        "*.conf": "properties"
+    },
+    "files.watcherExclude": {
+        "**/build/**": true,
+        "**/deps/**": true,
+        "**/.venv/**": true
+    },
+    "search.exclude": {
+        "**/build": true,
+        "**/.venv": true
+    }
+}

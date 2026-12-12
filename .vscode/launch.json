@@ -1,0 +1,29 @@
+{
+    // Debugging needs an SWD probe (e.g. J-Link) wired to the XIAO's bottom SWD pads.
+    // USB-C alone only allows UF2 flashing.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug XIAO nRF52840 (J-Link)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "servertype": "jlink",
+            "device": "nRF52840_xxAA",
+            "interface": "swd",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/${input:app}/build/zephyr/zephyr.elf",
+            "gdbPath": "${env:HOME}/zephyr-sdk-0.17.4/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb",
+            "rtos": "Zephyr",
+            "runToEntryPoint": "main"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "app",
+            "type": "pickString",
+            "description": "Application folder",
+            "options": ["blinky", "hello_world", "lsm6dsl", "threads"],
+            "default": "blinky"
+        }
+    ]
+}

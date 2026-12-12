@@ -1,0 +1,17 @@
+# Fetched by `west update` (pinned in manifest/west.yml)
+/deps/
+
+# Python virtual environment
+/.venv/
+__pycache__/
+
+# Build outputs
+build/
+build-*/
+
+# Editor / OS
+# Overrides ~/.gitignore_global: this workspace's VS Code config is shared
+!.vscode/
+.vscode/*.bak
+*.swp
+.DS_Store

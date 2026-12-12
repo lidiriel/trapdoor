@@ -1,0 +1,67 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "env": {
+            "PATH": "${workspaceFolder}/.venv/bin:${env:PATH}",
+            "VIRTUAL_ENV": "${workspaceFolder}/.venv",
+            "ZEPHYR_BASE": "${workspaceFolder}/deps/zephyr",
+            "ZEPHYR_SDK_INSTALL_DIR": "${env:HOME}/zephyr-sdk-0.17.4"
+        }
+    },
+    "inputs": [
+        {
+            "id": "app",
+            "type": "pickString",
+            "description": "Application folder",
+            "options": ["blinky", "hello_world", "lsm6dsl", "threads"],
+            "default": "blinky"
+        },
+        {
+            "id": "board",
+            "type": "pickString",
+            "description": "Board target",
+            "options": ["xiao_ble", "xiao_ble/nrf52840/sense"],
+            "default": "xiao_ble"
+        }
+    ],
+    "tasks": [
+        {
+            "label": "West: Build",
+            "type": "shell",
+            "command": "west build -b ${input:board} -d ${input:app}/build ${input:app}",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "West: Pristine build",
+            "type": "shell",
+            "command": "west build -p always -b ${input:board} -d ${input:app}/build ${input:app}",
+            "group": "build",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "West: Flash (UF2, double-tap reset first)",
+            "type": "shell",
+            "command": "west flash -r uf2 -d ${input:app}/build",
+            "problemMatcher": []
+        },
+        {
+            "label": "West: Flash (J-Link SWD)",
+            "type": "shell",
+            "command": "west flash -r jlink -d ${input:app}/build",
+            "problemMatcher": []
+        },
+        {
+            "label": "West: Menuconfig",
+            "type": "shell",
+            "command": "west build -d ${input:app}/build -t menuconfig",
+            "problemMatcher": []
+        },
+        {
+            "label": "Serial monitor (/dev/ttyACM0)",
+            "type": "shell",
+            "command": "python -m serial.tools.miniterm /dev/ttyACM0 115200",
+            "problemMatcher": []
+        }
+    ]
+}
