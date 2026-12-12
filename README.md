@@ -20,7 +20,8 @@ workspace-west/
 ├── .west/config      marks this folder as a west workspace
 ├── manifest/west.yml west manifest (Zephyr version + allowed modules)
 ├── deps/             Zephyr and its modules (fetched by `west update`)
-├── blinky/  lsm6dsl/  threads/   applications
+├── trapdoor/         trapdoor + screen controller (main project)
+├── blinky/  lsm6dsl/  threads/   sample applications
 └── README.md
 ```
 
@@ -90,7 +91,7 @@ Each task first asks for the **application** and the **board**:
 The same environment variables as the terminal are set in the tasks' `options.env`.
 
 ### `c_cpp_properties.json`
-One IntelliSense configuration per application (`blinky`, `lsm6dsl`,
+One IntelliSense configuration per application (`trapdoor`, `blinky`, `lsm6dsl`,
 `threads`), each reading `<app>/build/compile_commands.json`, which `west build` generates.
 **Build the app once**, then select its configuration in the status bar (bottom right,
 next to "C"). Includes, defines and Kconfig macros then resolve correctly.

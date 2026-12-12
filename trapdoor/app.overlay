@@ -1,0 +1,21 @@
+/*
+ * Trapdoor: step 1 (IR receive)
+ *
+ * IRrecMain: VS1838B output on XIAO D0 (active low: output low = IR carrier present).
+ * TIMER2 runs at 16 MHz / 2^4 = 1 MHz, so one counter tick = 1 us.
+ */
+
+/ {
+	zephyr,user {
+		ir-main-rx-gpios = <&xiao_d 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+	};
+
+	aliases {
+		ir-timer = &timer2;
+	};
+};
+
+&timer2 {
+	status = "okay";
+	prescaler = <4>;
+};

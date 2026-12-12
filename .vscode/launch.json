@@ -22,8 +22,8 @@
             "id": "app",
             "type": "pickString",
             "description": "Application folder",
-            "options": ["blinky", "lsm6dsl", "threads"],
-            "default": "blinky"
+            "options": ["trapdoor", "blinky", "lsm6dsl", "threads"],
+            "default": "trapdoor"
         }
     ]
 }

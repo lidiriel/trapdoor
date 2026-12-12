@@ -13,15 +13,15 @@
             "id": "app",
             "type": "pickString",
             "description": "Application folder",
-            "options": ["blinky", "lsm6dsl", "threads"],
-            "default": "blinky"
+            "options": ["trapdoor", "blinky", "lsm6dsl", "threads"],
+            "default": "trapdoor"
         },
         {
             "id": "board",
             "type": "pickString",
             "description": "Board target",
-            "options": ["xiao_ble", "xiao_ble/nrf52840/sense"],
-            "default": "xiao_ble"
+            "options": ["xiao_ble/nrf52840/sense", "xiao_ble"],
+            "default": "xiao_ble/nrf52840/sense"
         }
     ],
     "tasks": [
